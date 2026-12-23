@@ -31,10 +31,26 @@ built in turn (ExternalProject), not one: each uses its own top-level folders an
 settings, and FEBio Studio expects FEBio as an installed package, as any other program that
 runs FEBio does.
 
-Before every build of FEBio Studio, the patches in `cmake/patches/FEBioStudio` (fixes its
-`develop` branch needs to build here) are applied to the submodule, each unless it is applied
-already; so `git status` shows FEBioStudio as modified. A patch that no longer applies stops
-the build: update or delete it.
+This repository's branch is named after the branch of FEBio and FEBio Studio it follows
+(`develop`, named for each in `.gitmodules`); each of its commits records the submodule commits
+it builds.
+
+Before every build of FEBio Studio, the patches in `cmake/patches/FEBioStudio` (fixes it needs
+to build here) are applied to the submodule, each unless it is applied already; so `git status`
+shows FEBioStudio as modified. Each patch begins with a header that git ignores:
+
+```
+Description: what it fixes and why
+Branch: develop                     the FEBio Studio branch it is for
+Base: ae27117b…                     the FEBio Studio commit it was made against
+Bug-Introduced: eca8d6da (…)        the upstream commit that broke the build
+Forwarded: no                       whether it was sent upstream
+Last-Update: 2026-12-23
+```
+
+The build stops when a patch's `Branch` is not the branch `.gitmodules` follows, or when a patch
+no longer applies (the message names its `Base` and the current commit): remake the patch, or
+delete it once FEBio Studio has fixed the problem itself.
 
 To move FEBio or FEBio Studio to the latest commit of its branch (named in `.gitmodules`):
 `git submodule update --remote FEBio` (or `FEBioStudio`), then build and commit.

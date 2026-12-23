@@ -1,3 +1,12 @@
+Description: PyFBSMesh.cpp includes pybind11 when built without Python.
+ Its stub for builds without Python names pybind11::module_, but the header
+ that brings in pybind11 is included only with HAS_PYTHON.
+Branch: develop
+Base: ae27117b89218beb6c9238387890d4d92ef1d1c2
+Bug-Introduced: b6afaacc (2026-07-19, include moved under HAS_PYTHON)
+Forwarded: no
+Last-Update: 2026-12-23
+
 diff --git a/PyLib/PyFBSMesh.cpp b/PyLib/PyFBSMesh.cpp
 index db46936f..52986d5b 100644
 --- a/PyLib/PyFBSMesh.cpp

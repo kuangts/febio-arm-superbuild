@@ -80,13 +80,13 @@ set(link_extra
 )
 string(REPLACE ";" " " link_extra "${link_extra}")
 
-# Fixes FEBio Studio's develop branch needs to build here (cmake/patches/FEBioStudio), applied
-# to the submodule before every build of FEBio Studio. A patch already applied is skipped, so
-# this costs nothing, and the patches hold after the submodule moves to another commit or its
-# files are checked out again. A patch that no longer applies stops the build.
+# Fixes FEBio Studio needs to build here (cmake/patches/FEBioStudio), applied to the submodule
+# before every build of FEBio Studio. A patch already applied is skipped, so this costs nothing,
+# and the patches hold after the submodule moves to another commit or its files are checked out
+# again. A patch for another branch than .gitmodules names, or one that no longer applies,
+# stops the build (cmake/apply-patches.cmake).
 add_custom_target(febiostudio-patches
-  COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/FEBioStudio
-          -DPATCH_DIR=${CMAKE_SOURCE_DIR}/cmake/patches/FEBioStudio
+  COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_SOURCE_DIR} -DNAME=FEBioStudio
           -P ${CMAKE_SOURCE_DIR}/cmake/apply-patches.cmake
   VERBATIM
 )

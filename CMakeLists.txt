@@ -80,17 +80,22 @@ set(link_extra
 )
 string(REPLACE ";" " " link_extra "${link_extra}")
 
-# Fixes to FEBio Studio's source that its develop branch needs to build here.
-file(GLOB studio_patch_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/patches/febiostudio-*.patch")
-string(REPLACE ";" "|" studio_patches "${studio_patch_files}")
+# Fixes FEBio Studio's develop branch needs to build here (cmake/patches/FEBioStudio), applied
+# to the submodule before every build of FEBio Studio. A patch already applied is skipped, so
+# this costs nothing, and the patches hold after the submodule moves to another commit or its
+# files are checked out again. A patch that no longer applies stops the build.
+add_custom_target(febiostudio-patches
+  COMMAND ${CMAKE_COMMAND} -DDIR=${CMAKE_SOURCE_DIR}/FEBioStudio
+          -DPATCH_DIR=${CMAKE_SOURCE_DIR}/cmake/patches/FEBioStudio
+          -P ${CMAKE_SOURCE_DIR}/cmake/apply-patches.cmake
+  VERBATIM
+)
 
 ExternalProject_Add(febiostudio
-  DEPENDS febio
+  DEPENDS febio febiostudio-patches
   SOURCE_DIR "${CMAKE_SOURCE_DIR}/FEBioStudio"
   BINARY_DIR "${CMAKE_BINARY_DIR}/febiostudio"
   LIST_SEPARATOR |
-  PATCH_COMMAND ${CMAKE_COMMAND} -DDIR=<SOURCE_DIR> -DPATCHES=${studio_patches}
-    -P "${CMAKE_SOURCE_DIR}/cmake/apply-patches.cmake"
   CMAKE_ARGS ${common_args}
     # vcpkg's packages as vcpkg means them to be found (some, such as libpng's, need its
     # wrappers), from the folder this project's configure installed them in.
@@ -118,5 +123,3 @@ ExternalProject_Add(febiostudio
     -DAPP=<BINARY_DIR>/bin/FEBioStudio.app -DFEBIO=${FEBIO_PREFIX} -DDEST=${STUDIO_PREFIX}
     -P "${CMAKE_SOURCE_DIR}/cmake/bundle-febiostudio.cmake"
 )
-# A patch added or changed applies at the next build.
-ExternalProject_Add_StepDependencies(febiostudio patch ${studio_patch_files})

@@ -9,7 +9,7 @@ do not.
 | [FEBio/](FEBio/) | FEBio's source (submodule, `develop`). |
 | [FEBioStudio/](FEBioStudio/) | FEBio Studio's source (submodule, `develop`). |
 | [vcpkg/](vcpkg/) | vcpkg (submodule), for FEBio Studio's libraries ([vcpkg.json](vcpkg.json)). |
-| [cmake/](cmake/) | vcpkg's triplet and the ports vcpkg lacks (TetGen, MMG); the install scripts. |
+| [cmake/](cmake/) | vcpkg's triplet and the ports vcpkg lacks (TetGen, MMG); fixes to FEBio Studio (`patches/FEBioStudio`); the install scripts. |
 | `install/febio` | The FEBio SDK: `bin/febio4`, `lib/*.dylib`, `include/`, `lib/cmake/FEBio`. |
 | `install/FEBioStudio.app` | FEBio Studio, with `febio4` and FEBio's libraries inside. |
 
@@ -30,6 +30,11 @@ against that install and assembles `install/FEBioStudio.app`. They are two CMake
 built in turn (ExternalProject), not one: each uses its own top-level folders and global
 settings, and FEBio Studio expects FEBio as an installed package, as any other program that
 runs FEBio does.
+
+Before every build of FEBio Studio, the patches in `cmake/patches/FEBioStudio` (fixes its
+`develop` branch needs to build here) are applied to the submodule, each unless it is applied
+already; so `git status` shows FEBioStudio as modified. A patch that no longer applies stops
+the build: update or delete it.
 
 To move FEBio or FEBio Studio to the latest commit of its branch (named in `.gitmodules`):
 `git submodule update --remote FEBio` (or `FEBioStudio`), then build and commit.

@@ -1,0 +1,51 @@
+{
+  "name": "febio-arm64",
+  "version": "0.1.0",
+  "description": "Native arm64 builds of FEBio (solver and SDK) and FEBio Studio.",
+  "dependencies": [
+    {
+      "name": "qtbase",
+      "default-features": false,
+      "features": [
+        "concurrent",
+        "cups",
+        "doubleconversion",
+        "future",
+        "gui",
+        "jpeg",
+        "network",
+        "opengl",
+        "openssl",
+        "png",
+        "sql",
+        "sql-sqlite",
+        "testlib",
+        "thread",
+        "widgets"
+      ]
+    },
+    "qtshadertools",
+    "zlib",
+    "tetgen",
+    "mmg",
+    "nlopt",
+    "libzip",
+    "sqlite3",
+    "pybind11",
+    "openssl",
+    {
+      "name": "libssh",
+      "default-features": false
+    },
+    {
+      "name": "ffmpeg",
+      "default-features": false,
+      "features": [
+        "avcodec",
+        "avformat",
+        "swresample",
+        "swscale"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+diff --git a/PyLib/PyFBSMesh.cpp b/PyLib/PyFBSMesh.cpp
+index db46936f..52986d5b 100644
+--- a/PyLib/PyFBSMesh.cpp
++++ b/PyLib/PyFBSMesh.cpp
+@@ -528,5 +528,6 @@ void init_FSMesh(py::module_& m)
+ }
+ 
+ #else
++#include <pybind11/pybind11.h>
+ void init_FSMesh(pybind11::module_& m) {}
+ #endif

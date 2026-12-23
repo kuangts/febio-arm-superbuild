@@ -1,0 +1,10 @@
+{
+  "name": "mmg",
+  "version": "5.8.0",
+  "description": "MMG, surface and volume remeshers (mmg2d, mmgs, mmg3d, and libmmg with all three) as static libraries",
+  "homepage": "https://www.mmgtools.org",
+  "license": "LGPL-3.0-or-later",
+  "dependencies": [
+    { "name": "vcpkg-cmake", "host": true }
+  ]
+}

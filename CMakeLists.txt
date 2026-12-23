@@ -1,0 +1,122 @@
+# Native builds of FEBio and FEBio Studio from the submodules FEBio/ and FEBioStudio/.
+#
+# FEBio and FEBio Studio stay two CMake projects, built one after the other: both use
+# CMAKE_SOURCE_DIR, global definitions and output folders of their own, and FEBio Studio
+# finds FEBio as an installed package (find_package(FEBio)). FEBio is installed first, as an
+# SDK in install/febio (febio4, its libraries, headers, FEBioConfig.cmake); FEBio Studio and
+# any other program that runs FEBio build against that SDK.
+#
+# FEBio Studio's third-party libraries come from vcpkg (vcpkg.json), installed when this
+# project is configured. OpenMP comes from Homebrew's libomp, copied into the SDK and the
+# app so neither loads it from Homebrew at run time.
+cmake_minimum_required(VERSION 3.25)
+project(febio-arm64 LANGUAGES C CXX)
+
+include(ExternalProject)
+
+if(NOT APPLE)
+  message(FATAL_ERROR "This superbuild is written for macOS.")
+endif()
+
+set(LIBOMP_ROOT "/opt/homebrew/opt/libomp" CACHE PATH "LLVM OpenMP runtime (Homebrew libomp)")
+if(NOT EXISTS "${LIBOMP_ROOT}/lib/libomp.dylib")
+  message(FATAL_ERROR "No libomp in ${LIBOMP_ROOT}: brew install libomp, or set LIBOMP_ROOT.")
+endif()
+
+set(DEPS "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}")
+if(NOT EXISTS "${DEPS}/include")
+  message(FATAL_ERROR "vcpkg's libraries are missing (${DEPS}): configure with a preset.")
+endif()
+
+set(FEBIO_PREFIX "${CMAKE_SOURCE_DIR}/install/febio" CACHE PATH "Where the FEBio SDK is installed")
+set(STUDIO_PREFIX "${CMAKE_SOURCE_DIR}/install" CACHE PATH "Where FEBioStudio.app is installed")
+
+set(common_args
+  -G Ninja
+  -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
+  -DCMAKE_OSX_ARCHITECTURES=arm64
+  -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
+  -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+  -DOpenMP_ROOT=${LIBOMP_ROOT}
+  -DSET_DEVCOMMIT=ON
+)
+
+# ---------------------------------------------------------------------------- FEBio
+# The default linear solver without MKL is Apple's Accelerate (NumCore/NumCore.cpp).
+ExternalProject_Add(febio
+  SOURCE_DIR "${CMAKE_SOURCE_DIR}/FEBio"
+  BINARY_DIR "${CMAKE_BINARY_DIR}/febio"
+  INSTALL_DIR "${FEBIO_PREFIX}"
+  LIST_SEPARATOR |
+  CMAKE_ARGS ${common_args}
+    -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+    -DCMAKE_INSTALL_RPATH=@loader_path/../lib|@loader_path
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+    -DUSE_MKL=OFF -DUSE_PDL=OFF -DUSE_HYPRE=OFF -DUSE_SUPERLU_MT=OFF -DUSE_FFTW=OFF -DUSE_LEVMAR=OFF
+    -DUSE_MMG=ON -DMMG_INC=${DEPS}/include -DMMG_LIB=${DEPS}/lib/libmmg3d.a -DMMGS_LIB=${DEPS}/lib/libmmgs.a
+    -DUSE_NLOPT=ON -DNLOPT_INC=${DEPS}/include -DNLOPT_LIB=${DEPS}/lib/libnlopt.a
+    -DUSE_ZLIB=ON -DZLIB_INCLUDE_DIR=${DEPS}/include -DZLIB_LIBRARY_RELEASE=${DEPS}/lib/libz.a
+  BUILD_ALWAYS ON
+  USES_TERMINAL_BUILD ON
+)
+ExternalProject_Add_Step(febio relocate
+  COMMENT "Copying libomp into the FEBio SDK"
+  COMMAND ${CMAKE_COMMAND} -DPREFIX=<INSTALL_DIR> -DLIBOMP=${LIBOMP_ROOT}/lib/libomp.dylib
+          -P "${CMAKE_SOURCE_DIR}/cmake/relocate-febio.cmake"
+  DEPENDEES install
+  ALWAYS ON
+)
+
+# ---------------------------------------------------------------------------- FEBio Studio
+# Every optional library is named here, so FEBio Studio's own search (which looks through
+# the home folder) finds nothing else. Left out: CAD import (OpenCascade, Netgen), Python
+# plugins and ITK image import. PyLib includes pybind11 (and so Python.h) even when Python
+# is off, so their headers are on the include path; nothing of Python is linked.
+file(GLOB python_inc LIST_DIRECTORIES true "${DEPS}/include/python3*")
+set(link_extra
+  "-framework CoreFoundation -framework CoreServices -framework CoreMedia -framework CoreVideo"
+  "-framework AudioToolbox -framework VideoToolbox -framework Security -framework SystemConfiguration"
+  "${DEPS}/lib/libbz2.a ${DEPS}/lib/libz.a -liconv"
+)
+string(REPLACE ";" " " link_extra "${link_extra}")
+
+# Fixes to FEBio Studio's source that its develop branch needs to build here.
+file(GLOB studio_patch_files CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/cmake/patches/febiostudio-*.patch")
+string(REPLACE ";" "|" studio_patches "${studio_patch_files}")
+
+ExternalProject_Add(febiostudio
+  DEPENDS febio
+  SOURCE_DIR "${CMAKE_SOURCE_DIR}/FEBioStudio"
+  BINARY_DIR "${CMAKE_BINARY_DIR}/febiostudio"
+  LIST_SEPARATOR |
+  PATCH_COMMAND ${CMAKE_COMMAND} -DDIR=<SOURCE_DIR> -DPATCHES=${studio_patches}
+    -P "${CMAKE_SOURCE_DIR}/cmake/apply-patches.cmake"
+  CMAKE_ARGS ${common_args}
+    # vcpkg's packages as vcpkg means them to be found (some, such as libpng's, need its
+    # wrappers), from the folder this project's configure installed them in.
+    -DCMAKE_TOOLCHAIN_FILE=${CMAKE_TOOLCHAIN_FILE}
+    -DVCPKG_INSTALLED_DIR=${VCPKG_INSTALLED_DIR}
+    -DVCPKG_TARGET_TRIPLET=${VCPKG_TARGET_TRIPLET}
+    -DVCPKG_MANIFEST_INSTALL=OFF
+    -DCMAKE_PREFIX_PATH=${FEBIO_PREFIX}
+    -DFEBio_DIR=${FEBIO_PREFIX}/lib/cmake/FEBio
+    -DQt6_DIR=${DEPS}/share/Qt6
+    -DQT_6_10=ON
+    -DBUILD_UPDATER=OFF -DBUILD_TESTS=OFF
+    -DCAD_FEATURES=OFF -DUSE_PYTHON=OFF -DUSE_ITK=OFF
+    -DUSE_TETGEN=ON -DTETGEN_INC=${DEPS}/include -DTETGEN_LIB_DIR=${DEPS}/lib
+    -DUSE_MMG=ON -DMMG_INC=${DEPS}/include -DMMG_LIB_DIR=${DEPS}/lib
+    -DUSE_SSH=ON -DSSH_INC=${DEPS}/include -DSSH_LIB_DIR=${DEPS}/lib -DSSL_INC=${DEPS}/include -DSSL_LIB_DIR=${DEPS}/lib
+    -DMODEL_REPO=ON -DLIBZIP_INC=${DEPS}/include -DLIBZIP_LIB_DIR=${DEPS}/lib -DSQLITE_INC=${DEPS}/include -DSQLITE_LIB_DIR=${DEPS}/lib
+    -DUSE_FFMPEG=ON -DUSE_NEW_FFMPEG=ON -DFFMPEG_INC=${DEPS}/include -DFFMPEG_LIB_DIR=${DEPS}/lib
+    -DUSE_ZLIB=ON -DZLIB_INCLUDE_DIR=${DEPS}/include -DZLIB_LIBRARY_RELEASE=${DEPS}/lib/libz.a
+    "-DCMAKE_EXE_LINKER_FLAGS=${link_extra}"
+    "-DCMAKE_CXX_FLAGS=-isystem ${python_inc}"
+  BUILD_ALWAYS ON
+  USES_TERMINAL_BUILD ON
+  INSTALL_COMMAND ${CMAKE_COMMAND}
+    -DAPP=<BINARY_DIR>/bin/FEBioStudio.app -DFEBIO=${FEBIO_PREFIX} -DDEST=${STUDIO_PREFIX}
+    -P "${CMAKE_SOURCE_DIR}/cmake/bundle-febiostudio.cmake"
+)
+# A patch added or changed applies at the next build.
+ExternalProject_Add_StepDependencies(febiostudio patch ${studio_patch_files})

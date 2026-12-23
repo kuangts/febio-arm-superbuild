@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(tetgen VERSION 1.6.0 LANGUAGES CXX)
+add_library(tet STATIC tetgen.cxx predicates.cxx)
+target_compile_definitions(tet PUBLIC TETLIBRARY)
+install(TARGETS tet ARCHIVE DESTINATION lib)
+install(FILES tetgen.h DESTINATION include)

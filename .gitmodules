@@ -1,0 +1,11 @@
+[submodule "FEBio"]
+	path = FEBio
+	url = https://github.com/febiosoftware/FEBio.git
+	branch = develop
+[submodule "FEBioStudio"]
+	path = FEBioStudio
+	url = https://github.com/febiosoftware/FEBioStudio.git
+	branch = develop
+[submodule "vcpkg"]
+	path = vcpkg
+	url = https://github.com/microsoft/vcpkg.git

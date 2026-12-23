@@ -1,0 +1,4 @@
+/build/
+/install/
+/vcpkg_installed/
+.DS_Store

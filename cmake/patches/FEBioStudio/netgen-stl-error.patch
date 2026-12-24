@@ -4,7 +4,7 @@ Description: NetGenSTLMesher reports "not built with NetGen" through error().
 Branch: develop
 Base: ae27117b89218beb6c9238387890d4d92ef1d1c2
 Bug-Introduced: eca8d6da (2026-08-28, FSThreadedTask's error reporting)
-Forwarded: no
+Forwarded: no (branch fix/build-without-netgen-or-python, not yet opened)
 Last-Update: 2026-12-23
 
 diff --git a/MeshTools/NetGenSTLMesher.cpp b/MeshTools/NetGenSTLMesher.cpp

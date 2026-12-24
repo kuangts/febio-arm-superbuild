@@ -4,14 +4,20 @@ FEBio's solver (`febio4`, its libraries and SDK) and FEBio Studio, built from so
 arm64 macOS. FEBio's own releases for macOS are x86_64 and run under Rosetta; these builds
 do not.
 
+It is also the stable base of programs that run FEBio, such as sts: besides FEBio's SDK it
+installs Qt and VTK as shared libraries, which change rarely and take most of the time a build
+of such a program's libraries does. Those programs then build only their own, small libraries.
+
 | Folder | What it is |
 | --- | --- |
 | [FEBio/](FEBio/) | FEBio's source (submodule, `develop`). |
 | [FEBioStudio/](FEBioStudio/) | FEBio Studio's source (submodule, `develop`). |
 | [vcpkg/](vcpkg/) | vcpkg (submodule), for FEBio Studio's libraries ([vcpkg.json](vcpkg.json)). |
 | [cmake/](cmake/) | vcpkg's triplet and the ports vcpkg lacks (TetGen, MMG); fixes to FEBio Studio (`patches/FEBioStudio`); the install scripts. |
-| `install/febio` | The FEBio SDK: `bin/febio4`, `lib/*.dylib`, `include/`, `lib/cmake/FEBio`. |
-| `install/FEBioStudio.app` | FEBio Studio, with `febio4` and FEBio's libraries inside. |
+| `install/febio` | The FEBio SDK: `bin/febio4`, `lib/*.dylib`, `include/`, `lib/cmake/FEBio` (`FEBio_ROOT`). |
+| `vcpkg_installed/arm64-osx` | vcpkg's libraries; Qt among them, shared (`share/Qt6` for `Qt6_DIR`). |
+| `install/vtk` | VTK 9.7, shared, built against that Qt (`VTK_ROOT`). |
+| `install/FEBioStudio.app` | FEBio Studio, with `febio4`, FEBio's libraries and Qt inside. |
 
 ## Building
 
@@ -19,17 +25,32 @@ Prerequisites: the Xcode Command Line Tools, CMake ≥ 3.25, Ninja and Homebrew'
 (`brew install libomp`).
 
 ```sh
-git submodule update --init
-./vcpkg/bootstrap-vcpkg.sh -disableMetrics
-cmake --preset release        # installs FEBio Studio's libraries with vcpkg
-cmake --build --preset release
+git clone --recurse-submodules <this repository> febio
+cd febio
+git checkout develop
+./build.sh
 ```
 
-The build compiles FEBio, installs it into `install/febio`, then compiles FEBio Studio
-against that install and assembles `install/FEBioStudio.app`. They are two CMake projects
-built in turn (ExternalProject), not one: each uses its own top-level folders and global
-settings, and FEBio Studio expects FEBio as an installed package, as any other program that
-runs FEBio does.
+[build.sh](build.sh) checks out the submodules that are missing (at the commits this
+repository records; one already checked out is left as it is), bootstraps vcpkg the first
+time, then runs `cmake --preset release` and `cmake --build --preset release`. Run it again
+after any change; it rebuilds only what needs it.
+
+Configuring installs the libraries in [vcpkg.json](vcpkg.json), Qt among them. The build
+compiles FEBio and installs it into `install/febio`, then compiles FEBio Studio against that
+install and assembles `install/FEBioStudio.app`; separately, it compiles VTK against Qt and
+installs it into `install/vtk`. They are separate CMake projects (ExternalProject), not one:
+FEBio and FEBio Studio use their own top-level folders and global settings, and FEBio Studio
+expects FEBio as an installed package, as any other program that runs FEBio does. FEBio and
+FEBio Studio are compiled again at every build; VTK only when its settings change.
+
+VTK has the modules sts uses (its `ui/CMakeLists.txt`) and what they need; a program that
+needs another adds it to `vtk_modules` in [CMakeLists.txt](CMakeLists.txt).
+
+Programs built against this base load its libraries from here: rebuilding it (a new FEBio, a
+new Qt from a new vcpkg, a major macOS update) changes them for those programs too, which
+then build again against it. A minor update of macOS or of the Command Line Tools does not
+call for rebuilding it.
 
 This repository's branch is named after the branch of FEBio and FEBio Studio it follows
 (`develop`, named for each in `.gitmodules`); each of its commits records the submodule commits
@@ -67,4 +88,5 @@ To move FEBio or FEBio Studio to the latest commit of its branch (named in `.git
   TetGen and MMG (meshing), libssh (remote jobs), libzip and SQLite (model repository),
   FFmpeg (movies). Left out: CAD import (OpenCascade, Netgen), Python plugins and ITK image
   import; FEBio's levmar optimizer (vcpkg builds levmar only for Windows).
-- **Qt** is vcpkg's Qt 6.11, linked statically.
+- **Qt** is vcpkg's Qt 6.11, shared; the app carries the Qt libraries it loads and Qt's
+  plugins.

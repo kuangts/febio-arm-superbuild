@@ -1,14 +1,17 @@
-# Native builds of FEBio and FEBio Studio from the submodules FEBio/ and FEBioStudio/.
+# Native builds of FEBio and FEBio Studio from the submodules FEBio/ and FEBioStudio/, and the
+# large libraries that change rarely and that programs built against FEBio also use: Qt and
+# VTK. Such a program (sts) builds against what this project installs:
+#   FEBio  install/febio            (febio4, its libraries, headers, FEBioConfig.cmake)
+#   Qt     vcpkg_installed/arm64-osx (shared; share/Qt6 for Qt6_DIR)
+#   VTK    install/vtk              (shared; lib/cmake/vtk-*)
 #
-# FEBio and FEBio Studio stay two CMake projects, built one after the other: both use
-# CMAKE_SOURCE_DIR, global definitions and output folders of their own, and FEBio Studio
-# finds FEBio as an installed package (find_package(FEBio)). FEBio is installed first, as an
-# SDK in install/febio (febio4, its libraries, headers, FEBioConfig.cmake); FEBio Studio and
-# any other program that runs FEBio build against that SDK.
+# FEBio, FEBio Studio and VTK stay separate CMake projects (ExternalProject): FEBio and FEBio
+# Studio use CMAKE_SOURCE_DIR, global definitions and output folders of their own, and FEBio
+# Studio finds FEBio as an installed package (find_package(FEBio)).
 #
-# FEBio Studio's third-party libraries come from vcpkg (vcpkg.json), installed when this
-# project is configured. OpenMP comes from Homebrew's libomp, copied into the SDK and the
-# app so neither loads it from Homebrew at run time.
+# The other libraries come from vcpkg (vcpkg.json), installed when this project is
+# configured. OpenMP comes from Homebrew's libomp, copied into the SDK and the app so neither
+# loads it from Homebrew at run time.
 cmake_minimum_required(VERSION 3.25)
 project(febio-arm64 LANGUAGES C CXX)
 
@@ -30,15 +33,55 @@ endif()
 
 set(FEBIO_PREFIX "${CMAKE_SOURCE_DIR}/install/febio" CACHE PATH "Where the FEBio SDK is installed")
 set(STUDIO_PREFIX "${CMAKE_SOURCE_DIR}/install" CACHE PATH "Where FEBioStudio.app is installed")
+set(VTK_PREFIX "${CMAKE_SOURCE_DIR}/install/vtk" CACHE PATH "Where VTK is installed")
 
-set(common_args
+set(build_args
   -G Ninja
   -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
   -DCMAKE_OSX_ARCHITECTURES=arm64
   -DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}
   -DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}
+)
+set(common_args ${build_args}
   -DOpenMP_ROOT=${LIBOMP_ROOT}
   -DSET_DEVCOMMIT=ON
+)
+
+# ---------------------------------------------------------------------------- VTK
+# Shared, against vcpkg's Qt, with the modules sts uses (its ui/CMakeLists.txt) and what they
+# need; its own copies of zlib, expat, freetype and the like, renamed inside VTK. Built once:
+# it is built again only when this changes.
+set(vtk_modules
+  CommonCore CommonDataModel CommonColor
+  FiltersCore FiltersGeneral FiltersGeometry FiltersExtraction FiltersModeling FiltersSources
+  RenderingCore RenderingOpenGL2 RenderingAnnotation RenderingFreeType
+  InteractionStyle InteractionWidgets
+  IOXML GUISupportQt)
+list(TRANSFORM vtk_modules REPLACE "(.+)" "-DVTK_MODULE_ENABLE_VTK_\\1=YES" OUTPUT_VARIABLE vtk_module_args)
+ExternalProject_Add(vtk
+  URL https://vtk.org/files/release/9.7/VTK-9.7.3.tar.gz
+  URL_HASH SHA256=2077156a0464382b36e88cf105e8ac82117ac65ea7dc317c05e70480a28df27d
+  DOWNLOAD_EXTRACT_TIMESTAMP ON
+  BINARY_DIR "${CMAKE_BINARY_DIR}/vtk"
+  INSTALL_DIR "${VTK_PREFIX}"
+  LIST_SEPARATOR |
+  CMAKE_ARGS ${build_args}
+    -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+    -DCMAKE_INSTALL_NAME_DIR=@rpath
+    -DCMAKE_INSTALL_RPATH=@loader_path|${DEPS}/lib
+    -DBUILD_SHARED_LIBS=ON
+    -DQt6_DIR=${DEPS}/share/Qt6
+    -DVTK_QT_VERSION=6
+    -DVTK_BUILD_ALL_MODULES=OFF
+    -DVTK_GROUP_ENABLE_Imaging=DONT_WANT -DVTK_GROUP_ENABLE_MPI=DONT_WANT
+    -DVTK_GROUP_ENABLE_Qt=DONT_WANT -DVTK_GROUP_ENABLE_Rendering=DONT_WANT
+    -DVTK_GROUP_ENABLE_StandAlone=DONT_WANT -DVTK_GROUP_ENABLE_Views=DONT_WANT
+    -DVTK_GROUP_ENABLE_Web=DONT_WANT
+    ${vtk_module_args}
+    -DVTK_SMP_IMPLEMENTATION_TYPE=STDThread
+    -DVTK_WRAP_PYTHON=OFF -DVTK_WRAP_JAVA=OFF
+    -DVTK_BUILD_TESTING=OFF -DVTK_BUILD_EXAMPLES=OFF -DVTK_BUILD_DOCUMENTATION=OFF
+  USES_TERMINAL_BUILD ON
 )
 
 # ---------------------------------------------------------------------------- FEBio
@@ -120,6 +163,6 @@ ExternalProject_Add(febiostudio
   BUILD_ALWAYS ON
   USES_TERMINAL_BUILD ON
   INSTALL_COMMAND ${CMAKE_COMMAND}
-    -DAPP=<BINARY_DIR>/bin/FEBioStudio.app -DFEBIO=${FEBIO_PREFIX} -DDEST=${STUDIO_PREFIX}
+    -DAPP=<BINARY_DIR>/bin/FEBioStudio.app -DFEBIO=${FEBIO_PREFIX} -DQT=${DEPS} -DDEST=${STUDIO_PREFIX}
     -P "${CMAKE_SOURCE_DIR}/cmake/bundle-febiostudio.cmake"
 )

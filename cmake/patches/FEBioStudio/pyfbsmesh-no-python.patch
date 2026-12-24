@@ -1,20 +1,24 @@
-Description: PyFBSMesh.cpp includes pybind11 when built without Python.
- Its stub for builds without Python names pybind11::module_, but the header
- that brings in pybind11 is included only with HAS_PYTHON.
+Description: PyFBSMesh.cpp includes PyFBSMesh.h when built without Python.
+ Its stub for builds without Python names pybind11::module_, which PyFBSMesh.h
+ declares, but the header is included only with HAS_PYTHON. It is now included
+ before the #ifdef, as PyFBSCore.cpp and the other PyFBS*.cpp include theirs.
 Branch: develop
 Base: ae27117b89218beb6c9238387890d4d92ef1d1c2
 Bug-Introduced: b6afaacc (2026-07-19, include moved under HAS_PYTHON)
-Forwarded: no
+Forwarded: no (branch fix/build-without-netgen-or-python, not yet opened)
 Last-Update: 2026-12-23
 
 diff --git a/PyLib/PyFBSMesh.cpp b/PyLib/PyFBSMesh.cpp
-index db46936f..52986d5b 100644
+index db46936f..6c1c3685 100644
 --- a/PyLib/PyFBSMesh.cpp
 +++ b/PyLib/PyFBSMesh.cpp
-@@ -528,5 +528,6 @@ void init_FSMesh(py::module_& m)
- }
- 
- #else
-+#include <pybind11/pybind11.h>
- void init_FSMesh(pybind11::module_& m) {}
- #endif
+@@ -36,8 +36,8 @@ SOFTWARE.*/
+ #include <MeshLib/FSCurveMesh.h>
+ #include <MeshLib/FSSurfaceMesh.h>
+ #include <MeshTools/FEMesher.h>
+-#ifdef HAS_PYTHON
+ #include "PyFBSMesh.h"
++#ifdef HAS_PYTHON
+ #include <pybind11/pybind11.h>
+ #include <pybind11/operators.h>
+ #include <pybind11/stl.h>

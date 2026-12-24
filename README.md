@@ -14,10 +14,15 @@ of such a program's libraries does. Those programs then build only their own, sm
 | [FEBioStudio/](FEBioStudio/) | FEBio Studio's source (submodule, `develop`). |
 | [vcpkg/](vcpkg/) | vcpkg (submodule), for FEBio Studio's libraries ([vcpkg.json](vcpkg.json)). |
 | [cmake/](cmake/) | vcpkg's triplet and the ports vcpkg lacks (TetGen, MMG); fixes to FEBio Studio (`patches/FEBioStudio`); the install scripts. |
-| `install/febio` | The FEBio SDK: `bin/febio4`, `lib/*.dylib`, `include/`, `lib/cmake/FEBio` (`FEBio_ROOT`). |
-| `vcpkg_installed/arm64-osx` | vcpkg's libraries; Qt among them, shared (`share/Qt6` for `Qt6_DIR`). |
-| `install/vtk` | VTK 9.7, shared, built against that Qt (`VTK_ROOT`). |
+| `vcpkg_installed/arm64-osx` | vcpkg's libraries; Qt among them, shared. |
+| `install/febio` | The FEBio SDK: `bin/febio4`, `lib/*.dylib`, `include/`, `lib/cmake/FEBio`. |
+| `install/qt6` | A link to `vcpkg_installed/arm64-osx`, where Qt is (`share/Qt6`). |
+| `install/vtk` | VTK 9.7, shared, built against that Qt. |
 | `install/FEBioStudio.app` | FEBio Studio, with `febio4`, FEBio's libraries and Qt inside. |
+
+A program that builds against FEBio, Qt and VTK puts `install/` on its `CMAKE_PREFIX_PATH`
+and nothing else: `find_package(FEBio)`, `find_package(Qt6)` and `find_package(VTK)` each
+find the folder named after the package, and nothing of vcpkg's other libraries.
 
 ## Building
 

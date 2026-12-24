@@ -1,9 +1,10 @@
 # Native builds of FEBio and FEBio Studio from the submodules FEBio/ and FEBioStudio/, and the
 # large libraries that change rarely and that programs built against FEBio also use: Qt and
-# VTK. Such a program (sts) builds against what this project installs:
-#   FEBio  install/febio            (febio4, its libraries, headers, FEBioConfig.cmake)
-#   Qt     vcpkg_installed/arm64-osx (shared; share/Qt6 for Qt6_DIR)
-#   VTK    install/vtk              (shared; lib/cmake/vtk-*)
+# VTK. install/ is one prefix for such a program (sts): with install/ on its CMAKE_PREFIX_PATH,
+# find_package finds each of the three in the folder named after it.
+#   install/febio  FEBio: febio4, its libraries, headers, FEBioConfig.cmake
+#   install/qt6    Qt, shared: a link to vcpkg_installed/arm64-osx (share/Qt6)
+#   install/vtk    VTK, shared (lib/cmake/vtk-*)
 #
 # FEBio, FEBio Studio and VTK stay separate CMake projects (ExternalProject): FEBio and FEBio
 # Studio use CMAKE_SOURCE_DIR, global definitions and output folders of their own, and FEBio
@@ -35,6 +36,14 @@ set(FEBIO_PREFIX "${CMAKE_SOURCE_DIR}/install/febio" CACHE PATH "Where the FEBio
 set(STUDIO_PREFIX "${CMAKE_SOURCE_DIR}/install" CACHE PATH "Where FEBioStudio.app is installed")
 set(VTK_PREFIX "${CMAKE_SOURCE_DIR}/install/vtk" CACHE PATH "Where VTK is installed")
 
+# Qt is vcpkg's (vcpkg.json), installed with the other libraries in vcpkg_installed. install/qt6
+# links to it, so that install/ finds it by name and nothing else of vcpkg_installed; VTK is
+# built against it through that link, so Qt has one path wherever it is loaded from.
+set(QT_PREFIX "${CMAKE_SOURCE_DIR}/install/qt6")
+file(RELATIVE_PATH qt_target "${CMAKE_SOURCE_DIR}/install" "${DEPS}")
+file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/install")
+file(CREATE_LINK "${qt_target}" "${QT_PREFIX}" SYMBOLIC)
+
 set(build_args
   -G Ninja
   -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}
@@ -48,8 +57,8 @@ set(common_args ${build_args}
 )
 
 # ---------------------------------------------------------------------------- VTK
-# Shared, against vcpkg's Qt, with the modules sts uses (its ui/CMakeLists.txt) and what they
-# need; its own copies of zlib, expat, freetype and the like, renamed inside VTK. Built once:
+# Shared, against Qt (install/qt6), with the modules sts uses (its ui/CMakeLists.txt) and what
+# they need; its own copies of zlib, expat, freetype and the like, renamed inside VTK. Built once:
 # it is built again only when this changes.
 set(vtk_modules
   CommonCore CommonDataModel CommonColor
@@ -68,9 +77,9 @@ ExternalProject_Add(vtk
   CMAKE_ARGS ${build_args}
     -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
     -DCMAKE_INSTALL_NAME_DIR=@rpath
-    -DCMAKE_INSTALL_RPATH=@loader_path|${DEPS}/lib
+    -DCMAKE_INSTALL_RPATH=@loader_path|${QT_PREFIX}/lib
     -DBUILD_SHARED_LIBS=ON
-    -DQt6_DIR=${DEPS}/share/Qt6
+    -DQt6_DIR=${QT_PREFIX}/share/Qt6
     -DVTK_QT_VERSION=6
     -DVTK_BUILD_ALL_MODULES=OFF
     -DVTK_GROUP_ENABLE_Imaging=DONT_WANT -DVTK_GROUP_ENABLE_MPI=DONT_WANT
